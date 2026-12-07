@@ -213,6 +213,10 @@ h3 small{color:var(--dim);font-weight:500;margin-left:4px}
 .sign b{font:500 min(27px,7*var(--vw)) var(--f-disp);color:#fff;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 10px var(--neon-p),0 0 22px var(--neon-p),0 0 40px rgba(255,79,216,.55)}
 .wallet{flex:none;display:flex;align-items:center;gap:7px;padding:7px 14px 7px 9px;border-radius:12px;--k:.17px}
 .wallet .coin{font-size:20px}
+.gcb{flex:none;display:flex;gap:6px;margin-left:auto}.gcb[hidden]{display:none}   /* 12/7 Game Center：ランキング（トロフィー）と実績（メダル）。ログインしている人だけ・台えらびのときだけ（gcBtnsShow） */
+.gcb button{width:36px;height:36px;display:grid;place-items:center;padding:0;border-radius:10px;border:1.5px solid rgba(255,216,74,.7);background:rgba(12,9,24,.55);color:var(--neon-y);-webkit-tap-highlight-color:transparent}
+.gcb svg{width:22px;height:22px;filter:drop-shadow(0 0 3px rgba(255,216,74,.6))}
+.gcb button:active{transform:scale(.92)}
 .wallet b{font:400 18px var(--f-arc);color:var(--neon-y);text-shadow:0 0 8px rgba(255,216,74,.7);font-variant-numeric:tabular-nums}
 .wallet.spend{animation:spend .45s ease-out}
 @keyframes spend{0%{transform:scale(1.14)}100%{transform:none}}
@@ -756,6 +760,7 @@ h3 small{color:var(--dim);font-weight:500;margin-left:4px}
     <header class="hub-top">
       <div class="sign"><b id="hubTitle">台えらび</b></div>
       <button class="testchip" id="testChip" hidden>ためし</button>
+      <div class="gcb" id="gcBtns" hidden><button id="gcRank" aria-label="ランキング"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg></button><button id="gcAchBtn" aria-label="実績"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l2.5 6M16 3l-2.5 6"/><circle cx="12" cy="15" r="5.5"/><path d="M12 12.4l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/></svg></button></div>
       <div class="wallet" id="wallet" role="img" aria-label="お金"><i class="coin"></i><b id="hubCoins">0</b></div>
     </header>
     <div class="bulbs" aria-hidden="true"></div>
@@ -10375,7 +10380,13 @@ function gcSync(){
   try{if(window.APP_ACHIEVE)for(const id of ids)window.APP_ACHIEVE(id)}catch(_){}
   gcScore(s.kills);
 }
-window.addEventListener('app-gamecenter',()=>{try{gcSync()}catch(_){}});
+// 12/7（ios-kobo#68）：台えらびの すみに ランキングと 実績の ボタン。Game Center に ログインしている 人だけ（APP_GAMECENTER===true）。工房の ウェブでは 出ない
+function gcBtnsShow(){const b=$('gcBtns');if(b)b.hidden=!(window.APP_GAMECENTER===true&&hubTab==='board')}
+$('gcRank').onclick=()=>{try{if(typeof window.APP_RANKING==='function')window.APP_RANKING()}catch(_){}};
+$('gcAchBtn').onclick=()=>{try{if(typeof window.APP_ACHIEVEMENTS==='function')window.APP_ACHIEVEMENTS()}catch(_){}};
+// レビューのお願い：Apple の 正式な 評価の 画面（アプリが 同じ版で 1回だけに しぼる）。ためしモードと 自動の ためしでは 呼ばない
+function askReview(){if(TEST||AUTO)return;try{if(typeof window.APP_REVIEW==='function')window.APP_REVIEW()}catch(_){}}
+window.addEventListener('app-gamecenter',()=>{try{gcSync()}catch(_){}try{gcBtnsShow()}catch(_){}});
 setTimeout(()=>{try{gcSync()}catch(_){}},0);
 
 /* ---------- 流れ：タイトル → ロビー（台えらび）→ 台であそぶ → クリアでロビーへ ---------- */
@@ -10417,7 +10428,9 @@ function stageClear(){
     if(st==='buy') lines.push(`<b class="newb">${nm}の台が買えるようになったよ</b>`,`台えらびで ${COIN}${B.price.toLocaleString()} でアンロック`);
     else{lines.push(`<b class="newb">${nm}の台が開いたよ！</b>`);const n=newItems(B.stage);if(n.length)lines.push(`お店に ${n.join('・')} がふえた`)}
   }
-  const res=()=>showResult(`${S.name}の台 クリア！`,lines,'台えらびへ',()=>{hallIdx=Math.min(BOARDS.length-1,(G.boardIdx??0)+(first?1:0));openHub('board')},'お店へ',()=>openHub('ball'),'clear');
+  const res=()=>{showResult(`${S.name}の台 クリア！`,lines,'台えらびへ',()=>{hallIdx=Math.min(BOARDS.length-1,(G.boardIdx??0)+(first?1:0));openHub('board')},'お店へ',()=>openHub('ball'),'clear');
+    if(G.cleared.length>=2) setTimeout(()=>{if(!$('result').hidden)askReview()},1800);   // 12/7 レビューのお願い（ios-kobo#68）：2台目より あとの クリアの 画面が 落ちついてから
+  };
   if(first&&G.stage===LAST_STAGE()) showEnding(res); else res();   // さいごの台を はじめて クリア → エンディング（タップで とじると クリアの画面）
 }
 // 左下の「もどる」：確かめてから、台をやめて台えらびへ。コインは台に入る前にもどる（使った分はもどり、かせいだ分はなくなる。4ウェーブまでかせいで もどるのくり返しをふせぐ。11/6 しょーくん「完全にプレイ前に戻る」）。図鑑で見つけたわざは残す
@@ -10488,6 +10501,7 @@ function showTab(tab){
   for(const b of $('tabs').querySelectorAll('button')){const on=b.dataset.tab===tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))}
   $('tsel').style.setProperty('--n',TAB_ORDER.indexOf(tab));   // えらんだ 光が すべる（11/9）
   $('hubTitle').textContent=TABS[tab];
+  gcBtnsShow();
   $('toast').hidden=true; renderTab(); $('hubBody').scrollTop=0;
   if(dir){   // となりの タブへ：中身が その向きから すべって 入る・看板の 文字が ちかっ（11/9）
     anim($('hubBody'),[{transform:`translateX(${dir*34}px)`,opacity:.25},{transform:'none',opacity:1}],{duration:340});
